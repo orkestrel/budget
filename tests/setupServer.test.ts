@@ -7,14 +7,8 @@ import { basename, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { executeScenarios } from '@orkestrel/test'
-import { readMatrix } from '@orkestrel/test/server'
 import {
-	BUDGET_MATRIX_DIRECTORY,
 	buildBudgetScenarios,
-	cloneMatrixWithConflictingRow,
-	cloneMatrixWithDroppedRow,
-	cloneMatrixWithSpokenWhy,
-	cloneMatrixWithTransitionTarget,
 	collectBudgetMatrixCases,
 	createBudgetScenarioContext,
 	RECOGNITION_DRIVER,
@@ -97,30 +91,5 @@ describe('budget matrix verification helpers', () => {
 		await expect(
 			executeScenarios(buildBudgetScenarios(), createBudgetScenarioContext),
 		).resolves.toBeUndefined()
-	})
-
-	it('clones matrices with dropped, conflicting, retargeted, and spoken mutations without touching the original', () => {
-		const matrix = readMatrix(fileURLToPath(BUDGET_MATRIX_DIRECTORY), 'budget')
-		const originalCount = matrix.rows.length
-		const dropped = cloneMatrixWithDroppedRow(matrix, 'budget-1')
-		const conflicting = cloneMatrixWithConflictingRow(
-			matrix,
-			'budget-3',
-			'budget-999',
-			'outcome',
-			'charged',
-		)
-		const retargeted = cloneMatrixWithTransitionTarget(matrix, 'budget-17', 'open')
-		const spoken = cloneMatrixWithSpokenWhy(matrix, 'budget-1', 'Updated spoken rationale.')
-
-		expect(matrix.rows).toHaveLength(originalCount)
-		expect(dropped.rows).toHaveLength(originalCount - 1)
-		expect(conflicting.rows).toHaveLength(originalCount + 1)
-		expect(
-			retargeted.rows
-				.find((row) => row.id === 'budget-17')
-				?.outcomes.find((outcome) => outcome.key === 'to')?.value,
-		).toBe('open')
-		expect(spoken.rows.find((row) => row.id === 'budget-1')?.why).toBe('Updated spoken rationale.')
 	})
 })

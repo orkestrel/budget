@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import {
+	appendMatrixConflict,
 	collectMatrixOwed,
+	dropMatrixRow,
 	executeScenarios,
+	replaceMatrixOutcome,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixConflicts,
@@ -22,10 +26,6 @@ import {
 	BUDGET_SURFACES,
 	BUDGET_ZERO_STEPS,
 	buildBudgetScenarios,
-	cloneMatrixWithConflictingRow,
-	cloneMatrixWithDroppedRow,
-	cloneMatrixWithSpokenWhy,
-	cloneMatrixWithTransitionTarget,
 	collectBudgetMatrixCases,
 	createBudgetScenarioContext,
 } from '../../setupServer.js'
@@ -105,7 +105,7 @@ describe('integration — budget decision and transition matrix', () => {
 
 describe('integration — budget matrix planted-fault negative controls', () => {
 	it('catches a dropped transition row through transition and case scanners', () => {
-		const mutated = cloneMatrixWithDroppedRow(BUDGET_MATRIX, 'budget-3')
+		const mutated = dropMatrixRow(BUDGET_MATRIX, 'budget-3')
 		const transitionFindings = scanMatrixTransitions(mutated, {
 			states: BUDGET_STATES,
 			events: BUDGET_EVENTS,
@@ -120,12 +120,12 @@ describe('integration — budget matrix planted-fault negative controls', () => 
 	})
 
 	it('catches a planted conflicting outcome through scanMatrix', () => {
-		const mutated = cloneMatrixWithConflictingRow(
+		const mutated = appendMatrixConflict(
 			BUDGET_MATRIX,
 			'budget-3',
-			'budget-999',
 			'outcome',
 			'charged',
+			'budget-999',
 		)
 		const findings = scanMatrix(mutated)
 
@@ -156,22 +156,26 @@ describe('integration — budget matrix planted-fault negative controls', () => 
 	})
 
 	it('catches a non-terminal deadlock sink through scanMatrixTransitions', () => {
-		const isolated = cloneMatrixWithTransitionTarget(
-			cloneMatrixWithTransitionTarget(
-				cloneMatrixWithTransitionTarget(
-					cloneMatrixWithTransitionTarget(BUDGET_MATRIX, 'budget-10', 'exhausted'),
+		const isolated = replaceMatrixOutcome(
+			replaceMatrixOutcome(
+				replaceMatrixOutcome(
+					replaceMatrixOutcome(BUDGET_MATRIX, 'budget-10', 'to', 'exhausted'),
 					'budget-11',
+					'to',
 					'exhausted',
 				),
 				'budget-4',
+				'to',
 				'open',
 			),
 			'budget-5',
+			'to',
 			'open',
 		)
-		const trapped = cloneMatrixWithTransitionTarget(
-			cloneMatrixWithTransitionTarget(isolated, 'budget-15', 'parentAborted'),
+		const trapped = replaceMatrixOutcome(
+			replaceMatrixOutcome(isolated, 'budget-15', 'to', 'parentAborted'),
 			'budget-6',
+			'to',
 			'parentAborted',
 		)
 		const findings = scanMatrixTransitions(trapped, {
@@ -193,7 +197,7 @@ describe('integration — budget matrix planted-fault negative controls', () => 
 	})
 
 	it('catches an ungrounded prose concept through scanMatrixSpoken', () => {
-		const mutated = cloneMatrixWithSpokenWhy(
+		const mutated = replaceMatrixWhy(
 			BUDGET_MATRIX,
 			'budget-1',
 			'Calling start on clean parent leaves tally intact.',
