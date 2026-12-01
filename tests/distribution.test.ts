@@ -969,31 +969,33 @@ describe('distribution', () => {
 			},
 		)
 	})
-})
 
-describe('installed budget error recognition', () => {
-	it('recognizes a reason built by the other module format, both ways [requires the registry]', (context) => {
-		const stage = requireStage(context)
-		const name = readManifestName(join(stage.installed, 'package.json'))
-		writeFile(join(stage.consumer, RECOGNITION_DRIVER), RECOGNITION_DRIVER_SOURCE)
-		const result = runNode([join(stage.consumer, RECOGNITION_DRIVER), name], stage.consumer)
-		if (result.status !== 0) throw new Error(`The recognition driver failed: ${readOutput(result)}`)
-		expect(JSON.parse(result.stdout)).toStrictEqual({
-			distinct: true,
-			importOwn: true,
-			requireOwn: true,
-			importOnRequire: true,
-			requireOnImport: true,
-			importLookalike: false,
-			requireLookalike: false,
-			copyDistinct: true,
-			requireCopyDistinct: true,
-			importOnCopy: true,
-			copyOnImport: true,
-			subclass: true,
-			proxy: false,
-			plain: false,
-			context: { id: 'import', max: 1, consumed: 2 },
+	describe('installed budget error recognition', () => {
+		it('recognizes a reason built by the other module format, both ways [requires the registry]', (context) => {
+			const stage = requireStage(context)
+			const name = readManifestName(join(stage.installed, 'package.json'))
+			writeFile(join(stage.consumer, RECOGNITION_DRIVER), RECOGNITION_DRIVER_SOURCE)
+			const result = runNode([join(stage.consumer, RECOGNITION_DRIVER), name], stage.consumer)
+			if (result.status !== 0) {
+				throw new Error(`The recognition driver failed: ${readOutput(result)}`)
+			}
+			expect(JSON.parse(result.stdout)).toStrictEqual({
+				distinct: true,
+				importOwn: true,
+				requireOwn: true,
+				importOnRequire: true,
+				requireOnImport: true,
+				importLookalike: false,
+				requireLookalike: false,
+				copyDistinct: true,
+				requireCopyDistinct: true,
+				importOnCopy: true,
+				copyOnImport: true,
+				subclass: true,
+				proxy: false,
+				plain: false,
+				context: { id: 'import', max: 1, consumed: 2 },
+			})
 		})
 	})
 })
