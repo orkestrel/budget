@@ -262,7 +262,7 @@ describe('Budget lifecycle', () => {
 		expect(fired.calls).toEqual([[new BudgetError({ id: budget.id, max: 10, consumed: 10 })]])
 	})
 
-	it('start re-arms without resetting cumulative consumption', () => {
+	it('re-arms without resetting cumulative consumption on start', () => {
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge })
 		budget.consume(4)
 		const first = budget.signal
@@ -277,7 +277,7 @@ describe('Budget lifecycle', () => {
 		expect(budget.signal.aborted).toBe(true)
 	})
 
-	it('start on an exhausted budget re-arms immediately aborted', () => {
+	it('re-arms immediately aborted when start is called on an exhausted budget', () => {
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge })
 		budget.consume(11)
 		const first = budget.signal
@@ -290,7 +290,7 @@ describe('Budget lifecycle', () => {
 		expect(budget.exhausted).toBe(true)
 	})
 
-	it('clear resets the tally and re-arms a reusable signal', () => {
+	it('resets the tally and re-arms a reusable signal on clear', () => {
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge })
 		budget.consume(10)
 		const exhausted = budget.signal
@@ -306,7 +306,7 @@ describe('Budget lifecycle', () => {
 		expect(budget.signal.aborted).toBe(true)
 	})
 
-	it('zero is derived exhausted but aborts only on start or consume', () => {
+	it('treats zero ceiling as derived exhausted while aborting only on start or consume', () => {
 		const started = new Budget<number>({ max: 0, consumer: selectCharge })
 		const consumed = new Budget<number>({ max: 0, consumer: selectCharge })
 
@@ -321,7 +321,7 @@ describe('Budget lifecycle', () => {
 		expect(consumed.signal.aborted).toBe(true)
 	})
 
-	it('clear restores the zero-ceiling born state until the next operation', () => {
+	it('restores the zero-ceiling born state on clear until the next operation', () => {
 		const budget = new Budget<number>({ max: 0, consumer: selectCharge })
 		budget.start()
 		expect(budget.signal.aborted).toBe(true)
@@ -337,7 +337,7 @@ describe('Budget lifecycle', () => {
 })
 
 describe('Budget parent composition', () => {
-	it('parent aborts the exposed signal without exhausting the tally', () => {
+	it('aborts the exposed signal on parent abort without exhausting the tally', () => {
 		const parent = new AbortController()
 		const reason = new Error('cancelled')
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge, signal: parent.signal })
@@ -350,7 +350,7 @@ describe('Budget parent composition', () => {
 		expect(budget.consumed).toBe(0)
 	})
 
-	it('an already-aborted parent supplies the construction reason', () => {
+	it('supplies the construction reason from an already-aborted parent', () => {
 		const parent = new AbortController()
 		const reason = new Error('already cancelled')
 		parent.abort(reason)
@@ -362,7 +362,7 @@ describe('Budget parent composition', () => {
 		expect(budget.exhausted).toBe(false)
 	})
 
-	it('start and clear recompose the same parent with its reason', () => {
+	it('recomposes the same parent with its reason on start and clear', () => {
 		const parent = new AbortController()
 		const reason = new Error('late cancellation')
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge, signal: parent.signal })
@@ -380,7 +380,7 @@ describe('Budget parent composition', () => {
 		expect(budget.consumed).toBe(0)
 	})
 
-	it('own exhaustion aborts while a live parent remains intact', () => {
+	it('aborts on own exhaustion while a live parent remains intact', () => {
 		const parent = new AbortController()
 		const budget = new Budget<number>({ max: 10, consumer: selectCharge, signal: parent.signal })
 
@@ -421,7 +421,7 @@ describe('Budget exhaustion reason', () => {
 		expect(budget.consumed).toBe(21)
 	})
 
-	it('start on an exhausted budget arms a fresh BudgetError with the current tally', () => {
+	it('arms a fresh BudgetError with the current tally when start runs on an exhausted budget', () => {
 		const budget = new Budget<number>({ id: 'tokens', max: 10, consumer: selectCharge })
 		budget.consume(11)
 		const crossing = budget.signal.reason

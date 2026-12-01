@@ -290,10 +290,12 @@ describe('buildBudgetErrorHostileValues', () => {
 		const second = buildBudgetErrorHostileValues()
 
 		expect(Object.is(first, second)).toBe(false)
-		for (const [index, value] of first.entries()) {
-			if (index < 4) continue
+		for (const [index, value] of [...first.entries()].filter(([pos]) => pos >= 4)) {
 			expect(Object.is(value, second[index])).toBe(false)
-			if (index < 6 || !isObject(value)) continue
+		}
+		for (const [index, value] of [...first.entries()].filter(
+			([pos, item]) => pos >= 6 && isObject(item),
+		)) {
 			const other = second[index]
 			if (!isObject(other)) throw new Error('Expected a fresh hostile error')
 			const property = index === 6 ? 'context' : 'name'

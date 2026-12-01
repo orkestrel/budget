@@ -32,6 +32,28 @@ const MODULES = Object.freeze({ [PACKAGE_NAME]: 'src/core', '@src/core': 'src/co
  */
 const INTERNAL: readonly string[] = Object.freeze([])
 
+function consumeUntilAborted(
+	signal: AbortSignal,
+	items: readonly number[],
+	step: (item: number) => void,
+): void {
+	for (const item of items) {
+		if (signal.aborted) break
+		step(item)
+	}
+}
+
+function consumeResponsesUntilAborted<T>(
+	signal: AbortSignal,
+	items: readonly T[],
+	step: (item: T) => void,
+): void {
+	for (const item of items) {
+		if (signal.aborted) break
+		step(item)
+	}
+}
+
 await new GuideCommand({
 	root: new URL('../', import.meta.url),
 	patterns: ['src/**/*.ts', 'tests/**/*.ts', 'guides/*.md', '*.md', 'package.json'],
@@ -51,7 +73,7 @@ await new GuideCommand({
 	const manifest = parseJSON(requireValue(files['package.json'], 'Missing inventory: package.json'))
 	if (!isRecord(manifest)) throw new Error('Invalid package manifest: package.json')
 
-	it('manifest lists at least one guide', () => {
+	it('lists at least one guide in the manifest', () => {
 		expect(report.input).toEqual([])
 		expect(rows.length).toBeGreaterThan(0)
 		expect(rows.map((row) => row.entry.spec)).toContain(GUIDE_SPEC)
@@ -74,12 +96,10 @@ await new GuideCommand({
 		rows.find((row) => row.entry.spec === GUIDE_SPEC),
 		`Missing manifest row: ${GUIDE_SPEC}`,
 	)
-	for (const title of PINNED_TITLES) {
-		it(`pairs the titled example ${title} on the guide and the source`, () => {
-			expect(pinned.guide.fences().map((fence) => fence.title)).toContain(title)
-			expect(pinned.source.examples().map((example) => example.title)).toContain(title)
-		})
-	}
+	it.for(PINNED_TITLES)('pairs the titled example %s on the guide and the source', (title) => {
+		expect(pinned.guide.fences().map((fence) => fence.title)).toContain(title)
+		expect(pinned.source.examples().map((example) => example.title)).toContain(title)
+	})
 
 	// The README's pitch and the guide's tagline are one text, each read as the blockquote
 	// under its file's H1. `README.md` is outside the concept index, so the reader is
@@ -91,73 +111,69 @@ await new GuideCommand({
 		expect(report.pitch).toEqual([])
 	})
 
-	for (const { entry, guide, source } of rows) {
-		describe(`${entry.concept}`, () => {
-			it('uses only listed fence languages', () => {
-				expect(report.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('extracts a non-empty documented surface', () => {
-				expect(guide.surface().length).toBeGreaterThan(0)
-			})
-			it('re-exports every direct declaration that is not named internal', () => {
-				const stranded = findMissingSymbols(source.exports(), source.surface())
-				expect(stranded.filter((key) => !INTERNAL.includes(key))).toEqual([])
-			})
-			it('names no symbol internal that the barrel already exports', () => {
-				const stranded = findMissingSymbols(source.exports(), source.surface())
-				expect(INTERNAL.filter((key) => !stranded.includes(key))).toEqual([])
-			})
-			it('re-exports only direct declarations', () => {
-				expect(findMissingSymbols(source.surface(), source.exports())).toEqual([])
-			})
-			it('documents every barrel export', () => {
-				expect(findMissingSymbols(source.surface(), guide.surface())).toEqual([])
-			})
-			it('documents only barrel exports', () => {
-				expect(findMissingSymbols(guide.surface(), source.surface())).toEqual([])
-			})
-
-			it('exposes no hidden module-scope declarations', () => {
-				expect(source.hidden().map(computeSymbolKey)).toEqual([])
-			})
-
-			it('keeps behavioral interfaces and implementing classes in parity', () => {
-				expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			// The equality gate: a `Summary` cell against its export's description paragraph, a
-			// titled fence against the `@example` of that title. The shared report owns the
-			// comparison and names both sides; converge the two sides through the native entry,
-			// never by weakening this assertion. It pairs an example only where a title is present
-			// on both sides, so an untitled `@example` block is outside this case. Select source
-			// authority with `--to guide`, or guide authority with `--to source`.
-			it('keeps every compared summary and example equal to its source', () => {
-				expect(report.drift.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('documents an example for every Surface function', () => {
-				expect(report.examples.functions.filter((finding) => finding.spec === entry.spec)).toEqual(
-					[],
-				)
-			})
-
-			it('documents an example for every method', () => {
-				expect(report.examples.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('imports only real exports in every ```ts fence', () => {
-				expect(report.imports.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('resolves every relative link', () => {
-				expect(report.links.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-			it('links only to test files that exist', () => {
-				expect(report.tests.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
+	describe.for(rows)('$entry.concept', ({ entry, guide, source }) => {
+		it('uses only listed fence languages', () => {
+			expect(report.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
 		})
-	}
+
+		it('extracts a non-empty documented surface', () => {
+			expect(guide.surface().length).toBeGreaterThan(0)
+		})
+		it('re-exports every direct declaration that is not named internal', () => {
+			const stranded = findMissingSymbols(source.exports(), source.surface())
+			expect(stranded.filter((key) => !INTERNAL.includes(key))).toEqual([])
+		})
+		it('names no symbol internal that the barrel already exports', () => {
+			const stranded = findMissingSymbols(source.exports(), source.surface())
+			expect(INTERNAL.filter((key) => !stranded.includes(key))).toEqual([])
+		})
+		it('re-exports only direct declarations', () => {
+			expect(findMissingSymbols(source.surface(), source.exports())).toEqual([])
+		})
+		it('documents every barrel export', () => {
+			expect(findMissingSymbols(source.surface(), guide.surface())).toEqual([])
+		})
+		it('documents only barrel exports', () => {
+			expect(findMissingSymbols(guide.surface(), source.surface())).toEqual([])
+		})
+
+		it('exposes no hidden module-scope declarations', () => {
+			expect(source.hidden().map(computeSymbolKey)).toEqual([])
+		})
+
+		it('keeps behavioral interfaces and implementing classes in parity', () => {
+			expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		// The equality gate: a `Summary` cell against its export's description paragraph, a
+		// titled fence against the `@example` of that title. The shared report owns the
+		// comparison and names both sides; converge the two sides through the native entry,
+		// never by weakening this assertion. It pairs an example only where a title is present
+		// on both sides, so an untitled `@example` block is outside this case. Select source
+		// authority with `--to guide`, or guide authority with `--to source`.
+		it('keeps every compared summary and example equal to its source', () => {
+			expect(report.drift.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('documents an example for every Surface function', () => {
+			expect(report.examples.functions.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('documents an example for every method', () => {
+			expect(report.examples.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('imports only real exports in every ```ts fence', () => {
+			expect(report.imports.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('resolves every relative link', () => {
+			expect(report.links.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+		it('links only to test files that exist', () => {
+			expect(report.tests.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+	})
 
 	// The EXECUTED half. Every preceding check reads a name — from source text or from a
 	// prototype — and a name that resolves proves nothing about a sentence beside it, so a
@@ -209,11 +225,10 @@ await new GuideCommand({
 			const chunks: readonly number[] = [400_000, 400_000, 400_000, 400_000]
 			const processed = createRecorder<readonly [number]>()
 
-			for (const byteLength of chunks) {
-				if (budget.signal.aborted) break
+			consumeUntilAborted(budget.signal, chunks, (byteLength) => {
 				budget.consume(byteLength)
 				processed.handler(byteLength)
-			}
+			})
 
 			expect(processed.calls).toEqual([[400_000], [400_000], [400_000]])
 			expect(budget.consumed).toBe(1_200_000)
@@ -249,11 +264,10 @@ await new GuideCommand({
 			]
 			const charged: number[] = []
 
-			for (const usage of responses) {
-				if (bound.aborted) break
+			consumeResponsesUntilAborted(bound, responses, (usage) => {
 				budget.consume(usage)
 				charged.push(usage.total)
-			}
+			})
 
 			expect(charged).toEqual([20_000, 20_000, 20_000])
 			expect(bound.aborted).toBe(true)

@@ -14,8 +14,7 @@ describe('recognition driver fixture', () => {
 		try {
 			const driver = scratch.write(RECOGNITION_DRIVER, RECOGNITION_DRIVER_SOURCE)
 			const source = new URL('../src/core/', import.meta.url)
-			for (const name of readdirSync(source)) {
-				if (!name.endsWith('.ts')) continue
+			for (const name of readdirSync(source).filter((file) => file.endsWith('.ts'))) {
 				scratch.write(
 					`node_modules/@orkestrel/budget/${name.replace(/\.ts$/u, '.js')}`,
 					stripTypeScriptTypes(readFileSync(new URL(name, source), 'utf8')),
@@ -64,8 +63,7 @@ describe('recognition driver fixture', () => {
 				'requireOwn',
 				'subclass',
 			])
-			for (const [key, value] of Object.entries(report)) {
-				if (key === 'context') continue
+			for (const [, value] of Object.entries(report).filter(([key]) => key !== 'context')) {
 				expect(typeof value).toBe('boolean')
 			}
 			expect(report.context).toStrictEqual({ id: 'import', max: 1, consumed: 2 })
