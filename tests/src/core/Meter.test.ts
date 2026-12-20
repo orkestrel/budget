@@ -2,9 +2,8 @@ import type { MeterInterface, MeterOptions } from '@src/core'
 import { BudgetError, Meter } from '@src/core'
 import { preview } from '@orkestrel/contract'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { captureError, createRecorder } from '@orkestrel/test'
+import { captureError, createRecorder, createResourceFactory } from '@orkestrel/test'
 import {
-	CallCounter,
 	ReadingProxy,
 	captureContractError,
 	createRecordingBudget,
@@ -475,12 +474,12 @@ describe('Meter re-entry', () => {
 			[3, 1e16 + 2],
 		])
 		const { budget } = createRecordingBudget<number>(Number.MAX_VALUE, selectCharge)
-		const depths = new CallCounter()
+		const depths = createResourceFactory()
 		const meter = new Meter<number>({
 			budget,
 			estimator: (text) => estimates.get(text.length) ?? 0,
 			producer: (growth) => {
-				const depth = depths.next()
+				const depth = depths.create()
 				if (depth === 1) captureError(() => meter.charge('b'))
 				if (depth === 2) {
 					meter.charge('c')
@@ -492,7 +491,7 @@ describe('Meter re-entry', () => {
 
 		meter.charge('a')
 
-		expect(depths.count).toBe(3)
+		expect(depths.created.calls).toHaveLength(3)
 		expect(meter.charged).toBe(budget.consumed)
 	})
 
